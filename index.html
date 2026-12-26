@@ -1,1 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Do Sensors Work? Interactive Video Quiz</title>
 
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      color: #202124;
+      background: #f5f7fb;
+    }
+
+    body {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    h1 { margin-bottom: 5px; }
+    .muted { color: #5f6368; }
+
+    .panel {
+      background: white;
+      border: 1px solid #dadce0;
+      border-radius: 12px;
+      padding: 20px;
+      margin: 18px 0;
+    }
+
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #111;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #player {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #111;
+      border: 0;
+      pointer-events: none;
+    }
+
+    #playerShield {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: transparent;
+    }
+
+    .field {
+      display: inline-block;
+      width: 100%;
+      max-width: 340px;
+      margin: 8px 12px 8px 0;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px;
+      border: 1px solid #9aa0a6;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+
+    select {
+      box-sizing: border-box;
+      padding: 11px;
+      border: 1px solid #9aa0a6;
+      border-radius: 6px;
+      font-size: 16px;
+      background: white;
+    }
+
+    .video-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    #playbackStatus { flex-basis: 100%; }
+
+    .progress-track {
+      height: 8px;
+      background: #e8eaed;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    #progressBar {
+      width: 0%;
+      height: 100%;
+      background: #1a73e8;
+      transition: width .2s;
+    }
+
+    #questionPanel {
+      display: none;
+      border: 2px solid #1a73e8;
+    }
+
+    #questionNumber {
+      color: #1a73e8;
+      font-weight: bold;
+    }
+
+    .answer {
+      display: block;
+      padding: 12px;
+      margin: 9px 0;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .answer:hover { background: #f1f5fe; }
+    .answer input { margin-right: 10px; }
+
+    button {
+      background: #1a73e8;
+      color: white;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 7px;
+      font-size: 15px;
+      cursor: pointer;
+      margin: 5px 5px 5px 0;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    #submitPanel, #restartBtn { display: none; }
+
+    #submitPanel.ok { border: 2px solid #188038; }
+    #submitPanel.warn { border: 2px solid #d93025; }
+
+    #confirmCode {
+      font-family: "Courier New", monospace;
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      margin: 6px 0;
+    }
+
+    #status {
+      white-space: pre-line;
+      padding: 12px 0;
+      font-weight: bold;
+    }
+
+    .secondary-button { background: #5f6368; }
+    #restartBtn { background: #188038; }
+
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .panel { padding: 14px; }
+    }
+  </style>
+</head>
+
+<body>
+  <h1>How Do Sensors Work?</h1>
+  <p class="muted">Interactive Video Assessment</p>
+
+  <section class="panel">
+    <h2>About you</h2>
+
+    <div class="field">
+      <label for="givenName">Given name</label>
+      <input id="givenName" type="text" maxlength="80"
+        autocomplete="given-name"
+        placeholder="Enter your given name" required>
+    </div>
+
+    <div class="field">
+      <label for="lastName">Last name</label>
+      <input id="lastName" type="text" maxlength="80"
+        autocomplete="family-name"
+        placeholder="Enter your last name" required>
+    </div>
+
+    <div class="field">
+      <label for="studentClass">Class</label>
+      <select id="studentClass" required
+        style="width:100%;max-width:340px;">
+        <option value="">Select your class</option>
+        <option value="5A">5A</option>
+        <option value="5B">5B</option>
+        <option value="5C">5C</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="panel" id="videoPanel">
+    <h2>Watch the video</h2>
+
+    <p class="muted">
+      Watch carefully. The video pauses automatically when it is time
+      to answer a question. Select an answer to save it and continue.
+      You can return to previous questions, but you cannot skip ahead.
+    </p>
+
+    <div class="video-wrap">
+      <video id="player" playsinline preload="auto">
+        Your browser does not support HTML5 video.
+      </video>
+      <div id="playerShield" aria-hidden="true"></div>
+    </div>
+
+    <div class="video-controls">
+      <button id="playPauseBtn" type="button" disabled>
+        Loading video…
+      </button>
+
+      <label for="playbackSpeed">Playback speed</label>
+      <select id="playbackSpeed" disabled>
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1× (Normal)</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+      </select>
+
+      <p id="playbackStatus" class="muted" aria-live="polite">
+        Loading video player…
+      </p>
+    </div>
+
+    <h3 id="progressText">Questions answered: 0 / 15</h3>
+
+    <div class="progress-track">
+      <div id="progressBar"></div>
+    </div>
+  </section>
+
+  <section id="questionPanel" class="panel" aria-live="polite">
+    <div id="questionNumber"></div>
+    <h2 id="questionText"></h2>
+    <p id="questionTimestamp" class="muted"></p>
+
+    <div id="answerOptions"></div>
+
+    <p class="muted">
+      Select an answer to save it and continue the video. Use Previous
+      Question to revisit an earlier question.
+    </p>
+
+    <button id="previousBtn" type="button" class="secondary-button">
+      Previous question
+    </button>
+
+    <button id="continueBtn" type="button" disabled>
+      Save answer and continue video
+    </button>
+  </section>
+
+  <section id="submitPanel" class="panel">
+    <h2 id="submitHeading">Submitting your quiz</h2>
+    <p id="submitMessage" aria-live="polite">
+      Your answers are being submitted automatically.
+    </p>
+    <div id="confirmCode" aria-live="polite"></div>
+
+    <button id="submitBtn" type="button" hidden>
+      Retry submission
+    </button>
+
+    <button id="restartBtn" type="button">
+      Restart quiz
+    </button>
+  </section>
+
+  <section class="panel">
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <script>
+    // =========================================================
+    // CONFIGURATION
+    // Put these files in the SAME folder as this page (GitHub Pages):
+    //   sensors-video.mp4
+    //   sensors-video-subtitle.vtt   (first line must be WEBVTT)
+    // =========================================================
+
+    const VIDEO_URL = "./sensors-video.mp4";
+    const SUBTITLE_URL = "./sensors-video-subtitle.vtt";
+
+    // Paste the Web app URL from your Apps Script deployment here.
+    // It must look like https://script.google.com/macros/s/.../exec
+    // and the deployment must allow access to "Anyone" (see instructions),
+    // otherwise the page cannot read the confirmation.
+    const APPS_SCRIPT_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+
+    const VALID_CLASSES = ["5A", "5B", "5C"];   // keep in sync with the dropdown and the script
+
+    // =========================================================
+    // QUESTION BANK: 15 categories x 7 questions = 105 questions
+    // Each student gets ONE random question from EACH category,
+    // so every student sees the same mix of topics and difficulty.
+    //
+    // Format of each question:
+    //   [question, CORRECT answer, wrong, wrong, wrong]
+    // (the order of the four answers is shuffled every time)
+    //
+    // ready = second of the video after which the topic has been taught.
+    // A question is only shown at a pause point at or after its ready time.
+    // =========================================================
+
+    const CATEGORIES = [
+      { name: "Outputs", ready: 15, q: [
+        ["What does an output do?", "It sends information out", "It receives information", "It stores passwords", "It makes a circuit bigger"],
+        ["Which of these is an output?", "A buzzer", "A switch", "A temperature sensor", "A light sensor"],
+        ["Which device is an output that gives off light?", "An LED", "A switch", "A sound sensor", "A movement sensor"],
+        ["A motor is an output. What does it do?", "It sends out movement by spinning", "It receives a digital signal only", "It measures how bright a room is", "It makes or breaks a circuit"],
+        ["Which list has ONLY outputs?", "LED, buzzer, motor", "Switch, sensor, LED", "Sensor, switch, buzzer", "Motor, switch, sensor"],
+        ["A device makes a loud beep to warn you. Which output makes the beep?", "A buzzer", "An LED", "A switch", "A light sensor"],
+        ["Which sentence about outputs is true?", "An output sends information, like an LED does.", "An output receives information, like a switch does.", "An output only measures temperature.", "An output is always a sensor."]
+      ]},
+      { name: "Inputs", ready: 24, q: [
+        ["What does an input do?", "It receives information", "It sends information out", "It makes a loud sound", "It spins around"],
+        ["Which of these is an input?", "A switch", "A buzzer", "A motor", "An LED"],
+        ["A sensor is a kind of ____.", "input", "output", "battery", "motor"],
+        ["Which list has ONLY inputs?", "Switch, sensor", "LED, buzzer", "Motor, LED", "Buzzer, motor"],
+        ["Which sentence about inputs is true?", "An input receives information, like a sensor does.", "An input sends information out, like an LED does.", "An input is always a motor.", "An input only makes noise."],
+        ["Pressing a switch gives a circuit information. So a switch is an ____.", "input", "output", "LED", "alarm"],
+        ["Which device gets information from the world around it?", "A sensor", "A buzzer", "An LED", "A motor"]
+      ]},
+      { name: "Input or output", ready: 24, q: [
+        ["Which pair has one input and one output?", "A switch and an LED", "A switch and a sensor", "An LED and a buzzer", "A motor and a buzzer"],
+        ["A light sensor tells a lamp when to turn on. Which one is the input?", "The light sensor", "The lamp", "The wire", "The glass of the bulb"],
+        ["In a doorbell, pressing the button is the ____ and the ringing is the ____.", "input, output", "output, input", "input, input", "output, output"],
+        ["Which is the best way to tell an input from an output?", "An input receives information and an output sends it", "An input is always louder than an output", "An output is always a sensor", "Inputs use motors and outputs use switches"],
+        ["A temperature sensor and a buzzer work together in an alarm. Which one is the output?", "The buzzer", "The temperature sensor", "Neither of them", "Both of them"],
+        ["Which of these is NOT an output?", "A switch", "An LED", "A buzzer", "A motor"],
+        ["Which of these is NOT an input?", "A motor", "A switch", "A sensor", "A light sensor"]
+      ]},
+      { name: "Switches", ready: 27, q: [
+        ["What does a switch do to a circuit?", "It makes or breaks it", "It measures temperature", "It plays music", "It stores data"],
+        ["When a switch breaks a circuit, what happens to the electricity?", "It stops flowing", "It flows faster", "It turns into sound", "It makes a sensor turn on"],
+        ["When a switch makes a circuit, the electricity can ____.", "flow around the circuit", "stop completely", "turn into water", "disappear forever"],
+        ["Which action is an example of using a switch?", "Pressing a button to turn on a lamp", "Measuring the temperature of a room", "Noticing that the sun has gone down", "Making a buzzer beep by itself"],
+        ["Which statement about a switch is true?", "It is an input that can make or break a circuit.", "It is an output that gives off light.", "It measures how loud a sound is.", "It always has a buzzer inside."],
+        ["A circuit has a gap in it so the electricity cannot flow. Which word describes it?", "Broken", "Made", "Analog", "Measured"],
+        ["Flipping a light switch to OFF does what to the circuit?", "It breaks it", "It makes it", "It measures it", "It turns it into a sensor"]
+      ]},
+      { name: "Sensors", ready: 36, q: [
+        ["In its simplest form, a sensor receives a ____ signal.", "digital", "musical", "colored", "paper"],
+        ["What kind of device is a sensor?", "An input", "An output", "A motor", "A buzzer"],
+        ["What does a sensor do?", "It receives information", "It sends light out", "It moves a wheel", "It makes a buzzing sound"],
+        ["Which device receives information from its surroundings?", "A sensor", "An LED", "A buzzer", "A motor"],
+        ["A simple sensor can tell the difference between two values. What are they?", "On and off", "Red and blue", "Monday and Friday", "Plus and minus"],
+        ["Why is a sensor called an input?", "Because it receives information", "Because it sends information out", "Because it makes sound", "Because it gives off light"],
+        ["Which sentence about sensors is true?", "Sensors receive information.", "Sensors only send out sounds.", "Sensors are always motors.", "Sensors never use signals."]
+      ]},
+      { name: "Digital signals", ready: 51, q: [
+        ["How many values does a digital signal usually have?", "Two", "One", "Ten", "Hundreds"],
+        ["Which pair could be the two values of a digital signal?", "On and off", "Hot, warm and cold", "Red, green and blue", "Low, medium and high"],
+        ["A light switch is either on or off. This is an example of a ____ signal.", "digital", "analog", "sound", "paper"],
+        ["Which device sends a digital signal?", "A switch that is only on or off", "A dimmer that slowly gets brighter", "A thermometer showing 20.5 degrees", "A volume knob with many levels"],
+        ["A doorbell button is either pressed or not pressed. How many values is that?", "Two", "Three", "Five", "Many"],
+        ["Which statement about digital signals is true?", "They usually have two values.", "They always have many values.", "They have no values.", "They only measure temperature."],
+        ["A digital signal is usually made up of ____.", "two values", "one value", "many values", "colors only"]
+      ]},
+      { name: "What sensors measure", ready: 57, q: [
+        ["Which of these can a sensor measure?", "Temperature", "A friend's name", "A word's meaning", "The end of a story"],
+        ["Which list shows things sensors can measure?", "Light, sound, movement, temperature", "Names, dates, poems, jokes", "Spelling, grammar, math, art", "Friends, family, pets, teachers"],
+        ["What kind of things do sensors measure?", "Physical things, like light and sound", "Only feelings", "Only words", "Only secrets"],
+        ["Which of these would a sensor NOT usually measure?", "What a person likes best", "Light", "Sound", "Movement"],
+        ["A sensor that notices a person walking by is measuring ____.", "movement", "taste", "spelling", "price"],
+        ["A sensor that notices a loud clap is measuring ____.", "sound", "taste", "price", "spelling"],
+        ["A sensor inside an oven checks how hot it is. It measures ____.", "temperature", "sound", "light", "movement"]
+      ]},
+      { name: "Matching sensors", ready: 57, q: [
+        ["Which sensor would measure how bright a room is?", "A light sensor", "A sound sensor", "A temperature sensor", "A movement sensor"],
+        ["Which sensor would notice how loud a classroom is?", "A sound sensor", "A light sensor", "A temperature sensor", "A movement sensor"],
+        ["Which sensor would tell you how warm a room is?", "A temperature sensor", "A light sensor", "A sound sensor", "A movement sensor"],
+        ["Which sensor would notice someone walking into a room?", "A movement sensor", "A temperature sensor", "A light sensor", "A sound sensor"],
+        ["A camera turns on its flash when it is dark. Which sensor helps it decide?", "A light sensor", "A sound sensor", "A temperature sensor", "A movement sensor"],
+        ["Which pair is matched correctly?", "Light sensor and brightness", "Sound sensor and temperature", "Movement sensor and loudness", "Temperature sensor and brightness"],
+        ["A weather station records how hot or cold it is outside. Which sensor does it need?", "A temperature sensor", "A sound sensor", "A movement sensor", "A light sensor"]
+      ]},
+      { name: "Analog data", ready: 63, q: [
+        ["What does analog data have?", "More than two values", "Only two values", "Only one value", "No values at all"],
+        ["Which is an example of analog data?", "The exact temperature of a room", "A switch that is on or off", "A button that is pressed or not pressed", "A door that is open or closed"],
+        ["Light, sound, movement and temperature are often ____ data.", "analog", "digital", "silent", "frozen"],
+        ["How is analog data different from digital data?", "Analog has more than two values, digital has two", "Analog has two values, digital has many", "They are exactly the same", "Analog is only for light, digital is only for sound"],
+        ["A thermometer shows 18, 19, 20 and 21 degrees as a room warms up. What kind of data is this?", "Analog", "Digital", "An output", "A switch"],
+        ["Which statement about analog data is true?", "It can have many different values.", "It only has on and off.", "It cannot be measured.", "It only comes from switches."],
+        ["Why is the loudness of a room analog data?", "It can be quiet, loud, or anywhere in between", "It is only ever on or off", "It always has just one value", "It cannot be heard"]
+      ]},
+      { name: "Amounts of light", ready: 73, q: [
+        ["You can switch a light on or off. What else can you measure about light?", "The amount of light, anywhere in between", "Nothing else", "Only its spelling", "Only the name of the room"],
+        ["A light switch has two settings. What can a light sensor measure instead?", "Any amount of light from dark to bright", "Only on or off", "Only the color blue", "Only sound"],
+        ["A dimmer lets a lamp be bright, dim, or anywhere in between. This is more like ____ data.", "analog", "digital", "output", "switch"],
+        ["Which is the best description of a light sensor reading?", "A value that shows how bright it is", "Only the word on", "A sound", "A temperature"],
+        ["A room is not completely dark and not completely bright. A light sensor would measure ____.", "an amount in between", "only off", "only on", "nothing at all"],
+        ["Which action uses in-between amounts of light?", "Slowly turning a dimmer knob", "Flipping a switch off", "Flipping a switch on", "Unplugging a lamp"],
+        ["Why can a sensor tell you more about light than a simple switch can?", "It measures how much light there is, not just on or off", "It makes the light louder", "It switches the light twice", "It always turns the light off"]
+      ]},
+      { name: "Digital or analog", ready: 73, q: [
+        ["Which one is digital?", "A switch that is on or off", "A dimmer with many levels", "A temperature that changes slowly", "A volume knob with many levels"],
+        ["Which one is analog?", "A dimmer with many levels", "A switch that is on or off", "A button that is pressed or not", "A door that is open or closed"],
+        ["A light switch and a light sensor reading are compared. Which one is digital?", "The light switch", "The light sensor reading", "Both of them", "Neither of them"],
+        ["Digital signals have ____ values and analog data has ____.", "two, more than two", "more than two, two", "one, two", "ten, ten"],
+        ["Which pair is matched correctly?", "Switch is digital, temperature reading is analog", "Switch is analog, temperature reading is digital", "Both are digital", "Both are analog"],
+        ["One fan has only OFF and ON. Another fan has speeds from 1 to 10. Which fan is more like analog?", "The fan with 10 speeds", "The fan with only on and off", "Both fans", "Neither fan"],
+        ["Which statement is true?", "Digital signals have two values and analog data has more.", "Digital signals have more values than analog data.", "Analog data is always on.", "Digital data is only sound."]
+      ]},
+      { name: "Temperature sensors", ready: 81, q: [
+        ["How can a temperature sensor help during a fire?", "It detects the heat and sounds the alarm", "It puts out the fire", "It calls the teacher", "It makes the fire bigger"],
+        ["In a fire alarm, what does the temperature sensor do?", "It detects when it gets very hot", "It plays the alarm sound", "It makes the building warmer", "It turns the lights off"],
+        ["In a fire alarm, which part is the output?", "The alarm sound", "The temperature sensor", "The heat", "The fire"],
+        ["Why would an alarm use a temperature sensor?", "To notice that something is getting too hot", "To make music", "To measure how loud the room is", "To count people"],
+        ["What happens when the sensor detects there is a fire?", "The alarm sounds", "The alarm turns off", "The sensor breaks", "The room cools down by itself"],
+        ["A fire alarm needs an input and an output. Which pair works?", "Temperature sensor and buzzer", "Buzzer and motor", "LED and motor", "Sound sensor and light sensor"],
+        ["A temperature sensor reads a very high number. What should the alarm system do?", "Sound the alarm", "Ignore the reading", "Turn the buzzer off", "Wait a week"]
+      ]},
+      { name: "Street lamps", ready: 90, q: [
+        ["What do street lamps use to know when to switch on?", "Light sensors", "Sound sensors", "Temperature sensors", "A person pressing a switch"],
+        ["What does a street lamp's light sensor detect?", "When the sun goes down", "When a car horn honks", "When the wind blows", "When someone is hungry"],
+        ["In a street lamp, which part is the output?", "The lamp's light", "The light sensor", "The sun", "The sunset"],
+        ["Why do street lamps turn on at night?", "Their light sensors notice that it is getting dark", "Someone presses a button every night", "Their sound sensors hear owls", "They feel the moon's temperature"],
+        ["In the morning, what does a street lamp's light sensor notice?", "More light, so the lamp can switch off", "Less light, so the lamp switches on", "Loud sounds", "Cold air only"],
+        ["Which kind of sensor helps street lamps work automatically?", "A light sensor", "A sound sensor", "A movement sensor", "A temperature sensor"],
+        ["Street lamps switch on by themselves. What does this show?", "A sensor can control an output without a person pressing a switch", "Street lamps need a person every night", "Sensors only measure sound", "Street lamps never use electricity"]
+      ]},
+      { name: "Sensors in real life", ready: 90, q: [
+        ["An automatic door opens when someone walks up to it. Which part is the input?", "The movement sensor", "The door motor", "The door handle", "The floor"],
+        ["In an automatic door, which part is the output?", "The motor that opens the door", "The movement sensor", "The person walking", "The glass"],
+        ["A lamp turns on when you clap. What is the input?", "A sound sensor", "The lamp's light", "The wall switch", "The plug"],
+        ["A greenhouse fan turns on when the air gets hot. What is the output?", "The fan motor", "The temperature sensor", "The hot air", "The greenhouse"],
+        ["A burglar alarm rings when someone moves in a room. Which pair is correct?", "Movement sensor is the input, buzzer is the output", "Buzzer is the input, movement sensor is the output", "Both are inputs", "Both are outputs"],
+        ["A smart light gets brighter when a room gets darker. What kind of sensor does it need?", "A light sensor", "A sound sensor", "A temperature sensor", "A movement sensor"],
+        ["Which machine needs a sensor to work by itself?", "A fire alarm", "A plain wooden chair", "A paper book", "A rubber ball"]
+      ]},
+      { name: "Inventing with sensors", ready: 92, q: [
+        ["Which invention uses a sensor?", "A lamp that turns on when it gets dark", "A plain wooden ruler", "A paper airplane", "A pencil"],
+        ["You want a box lid to open when someone comes near. Which sensor would you add?", "A movement sensor", "A sound sensor", "A light sensor", "A temperature sensor"],
+        ["You design a pet-door alarm that beeps. Which part is the output?", "The buzzer", "The movement sensor", "The pet", "The door frame"],
+        ["A student invents a reading lamp that turns on in the dark. Which two parts does it need?", "A light sensor and an LED", "A buzzer and a motor", "A temperature sensor and a motor", "A sound sensor and a buzzer"],
+        ["What should an inventor ask first when adding a sensor?", "What do I want my invention to notice or measure?", "How can I make it heavier?", "Which wire looks nicest?", "How can I turn the sensor off forever?"],
+        ["Why do inventors add sensors to machines?", "So the machines can notice things and respond by themselves", "So the machines are heavier", "So the machines never need electricity", "So the machines can be painted"],
+        ["Which invention idea needs both an input and an output?", "A fan that spins when the room is hot", "A rock", "A closed book", "A blank poster"]
+      ]}
+    ];
+
+    // Seconds of the video where the 15 questions pause the video.
+    // Every student gets a question at each of these moments.
+    const PAUSE_POINTS = [16, 25, 28, 37, 52, 58, 64, 74, 78, 82, 84, 88, 90, 92, 94];
+
+    const TOTAL_QUESTIONS = PAUSE_POINTS.length;   // 15 per student
+
+    if (CATEGORIES.length !== TOTAL_QUESTIONS) {
+      throw new Error("Number of categories must equal the number of pause points.");
+    }
+
+    // =========================================================
+    // BUILDING A RANDOM SESSION
+    // =========================================================
+
+    // Remembers which questions each student already saw (this page load),
+    // so a restart gives different questions until the bank runs out.
+    const usedQuestions = CATEGORIES.map(() => new Set());
+
+    function randomItem(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function pickQuestionIndex(categoryIndex) {
+      const total = CATEGORIES[categoryIndex].q.length;
+      const used = usedQuestions[categoryIndex];
+
+      let pool = [];
+      for (let i = 0; i < total; i++) {
+        if (!used.has(i)) pool.push(i);
+      }
+
+      if (pool.length === 0) {
+        used.clear();
+        pool = Array.from({ length: total }, (v, i) => i);
+      }
+
+      const chosen = randomItem(pool);
+      used.add(chosen);
+      return chosen;
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    // 1) one random question from every category,
+    // 2) random order: each pause point gets a random question whose topic
+    //    has already been taught by that moment of the video.
+    //    (Because the pause points are checked against each category's
+    //    "ready" time, this always finds a valid question.)
+    function assembleSession() {
+      const picks = CATEGORIES.map((category, categoryIndex) => {
+        const qIndex = pickQuestionIndex(categoryIndex);
+        const item = category.q[qIndex];
+
+        return {
+          id: "C" + pad2(categoryIndex + 1) + "-Q" + (qIndex + 1),
+          ready: category.ready,
+          q: item[0],
+          a: item.slice(1),   // a[0] is the correct answer; the display order is shuffled later
+          c: 0
+        };
+      });
+
+      const remaining = picks.slice();
+      const session = [];
+
+      for (const pausePoint of PAUSE_POINTS) {
+        let candidates = remaining.filter(p => p.ready <= pausePoint);
+
+        if (candidates.length === 0) candidates = remaining;
+
+        const chosen = randomItem(candidates);
+        remaining.splice(remaining.indexOf(chosen), 1);
+
+        session.push({
+          id: chosen.id,
+          t: pausePoint,
+          q: chosen.q,
+          a: chosen.a,
+          c: chosen.c
+        });
+      }
+
+      return session;
+    }
+
+    // =========================================================
+    // STATE
+    // =========================================================
+
+    const player = document.getElementById("player");
+
+    let QUESTIONS = [];                    // filled when the quiz starts
+    let chronologicalQuestionIndexes = [];
+
+    let playerReady = false;
+    let currentQuestion = -1;
+    let answers = Array(TOTAL_QUESTIONS).fill(-1);
+    let shown = Array(TOTAL_QUESTIONS).fill(false);
+    let submitted = false;                 // true only after the sheet CONFIRMED the data
+    let submissionInProgress = false;
+    let awaitingConfirmation = false;
+    let assessmentStarted = false;
+    let attemptNumber = 1;
+    let submissionId = null;
+    let lastPayload = null;
+
+    let currentOptionMap = [];
+
+    let lastAllowedTime = 0;
+    let lastMonitorTime = 0;
+    let lastMonitorWallTime = 0;
+    let playbackRate = 1;
+    let correctingSeek = false;
+    let correctionTimer = null;
+    let monitorInterval = null;
+
+    const MAX_PLAYBACK_RATE = 1.5;
+    const PASS_THRESHOLD = 80;
+
+    const playbackSpeedSelect =
+      document.getElementById("playbackSpeed");
+    const questionPanel = document.getElementById("questionPanel");
+    const questionText = document.getElementById("questionText");
+    const questionNumber = document.getElementById("questionNumber");
+    const questionTimestamp =
+      document.getElementById("questionTimestamp");
+    const answerOptions = document.getElementById("answerOptions");
+    const continueBtn = document.getElementById("continueBtn");
+    const previousBtn = document.getElementById("previousBtn");
+    const submitPanel = document.getElementById("submitPanel");
+    const submitBtn = document.getElementById("submitBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const submitHeading = document.getElementById("submitHeading");
+    const submitMessage = document.getElementById("submitMessage");
+    const confirmCode = document.getElementById("confirmCode");
+    const statusBox = document.getElementById("status");
+    const playbackStatus = document.getElementById("playbackStatus");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const videoPanel = document.getElementById("videoPanel");
+
+    // =========================================================
+    // GENERAL HELPERS
+    // =========================================================
+
+    function formatTime(seconds) {
+      const s = Math.max(0, Math.floor(Number(seconds) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+
+      return String(m).padStart(2, "0") + ":" +
+             String(r).padStart(2, "0");
+    }
+
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function newSubmissionId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return "id-" + Date.now().toString(36) + "-" +
+             Math.random().toString(36).slice(2, 12);
+    }
+
+    function updateProgress() {
+      const count = answers.filter(a => a !== -1).length;
+
+      document.getElementById("progressText").textContent =
+        "Questions answered: " + count + " / " + TOTAL_QUESTIONS;
+
+      document.getElementById("progressBar").style.width =
+        (count / TOTAL_QUESTIONS * 100) + "%";
+    }
+
+    function validateStudentDetails() {
+      const givenName =
+        document.getElementById("givenName").value.trim();
+      const lastName =
+        document.getElementById("lastName").value.trim();
+      const studentClass =
+        document.getElementById("studentClass").value;
+
+      if (!givenName || !lastName ||
+          !VALID_CLASSES.includes(studentClass)) {
+        playbackStatus.textContent =
+          "Enter your given name, last name, and class before starting.";
+
+        if (!givenName) {
+          document.getElementById("givenName").focus();
+        } else if (!lastName) {
+          document.getElementById("lastName").focus();
+        } else {
+          document.getElementById("studentClass").focus();
+        }
+
+        return false;
+      }
+
+      return true;
+    }
+
+    // Builds this student's 15 random questions and locks the details.
+    function startSession() {
+      QUESTIONS = assembleSession();
+
+      chronologicalQuestionIndexes = QUESTIONS
+        .map((q, i) => i)
+        .sort((a, b) => QUESTIONS[a].t - QUESTIONS[b].t || a - b);
+
+      answers = Array(TOTAL_QUESTIONS).fill(-1);
+      shown = Array(TOTAL_QUESTIONS).fill(false);
+      updateProgress();
+
+      document.getElementById("givenName").disabled = true;
+      document.getElementById("lastName").disabled = true;
+      document.getElementById("studentClass").disabled = true;
+    }
+
+    function nextDueQuestionIndex(seconds) {
+      for (const index of chronologicalQuestionIndexes) {
+        if (answers[index] !== -1) continue;
+
+        if (Number(QUESTIONS[index].t) <= seconds) {
+          return index;
+        }
+      }
+
+      return -1;
+    }
+
+    function resetPlaybackAnchor(time) {
+      const safeTime = Number(time) || 0;
+
+      lastAllowedTime = safeTime;
+      lastMonitorTime = safeTime;
+      lastMonitorWallTime = Date.now();
+    }
+
+    function scrollToVideo() {
+      videoPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }
+
+    function scrollToQuestion() {
+      questionPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    }
+
+    // =========================================================
+    // CONTROLLED SEEKING (going back is only possible through
+    // the "Previous question" button)
+    // =========================================================
+
+    function seekToQuestion(index) {
+      if (!playerReady) return;
+
+      const targetTime = Number(QUESTIONS[index].t) || 0;
+
+      if (correctionTimer !== null) {
+        clearTimeout(correctionTimer);
+        correctionTimer = null;
+      }
+
+      correctingSeek = true;
+
+      try {
+        player.pause();
+        player.currentTime = targetTime;
+      } catch (e) {
+        correctingSeek = false;
+        return;
+      }
+
+      resetPlaybackAnchor(targetTime);
+
+      correctionTimer = setTimeout(() => {
+        let actualTime = targetTime;
+
+        try {
+          actualTime = player.currentTime;
+        } catch (e) {}
+
+        resetPlaybackAnchor(actualTime);
+        correctingSeek = false;
+        correctionTimer = null;
+      }, 600);
+    }
+
+    // =========================================================
+    // DISPLAY QUESTIONS
+    // =========================================================
+
+    function showQuestion(index) {
+      currentQuestion = index;
+      shown[index] = true;
+
+      const q = QUESTIONS[index];
+      const chronologicalPosition =
+        chronologicalQuestionIndexes.indexOf(index);
+
+      questionNumber.textContent =
+        "QUESTION " + (chronologicalPosition + 1) +
+        " OF " + QUESTIONS.length;
+
+      questionText.textContent = q.q;
+      questionTimestamp.textContent =
+        "Video timestamp: " + formatTime(q.t);
+
+      answerOptions.replaceChildren();
+
+      // The answer order is shuffled again every time a question is shown.
+      currentOptionMap = shuffleArray(
+        q.a.map((text, originalIndex) => ({
+          text: text,
+          originalIndex: originalIndex
+        }))
+      );
+
+      currentOptionMap.forEach((option, displayIndex) => {
+        const label = document.createElement("label");
+        label.className = "answer";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "currentAnswer";
+        radio.value = String(displayIndex);
+
+        if (answers[index] === option.originalIndex) {
+          radio.checked = true;
+        }
+
+        radio.addEventListener("change", () => {
+          continueBtn.disabled = false;
+          saveCurrentAnswerAndContinue();
+        });
+
+        label.appendChild(radio);
+        label.appendChild(
+          document.createTextNode(
+            String.fromCharCode(65 + displayIndex) + ". " + option.text
+          )
+        );
+
+        answerOptions.appendChild(label);
+      });
+
+      previousBtn.disabled = chronologicalPosition <= 0;
+      continueBtn.disabled = answers[index] === -1;
+
+      questionPanel.style.display = "block";
+      playPauseBtn.disabled = true;
+      playPauseBtn.textContent = "Paused for question";
+
+      scrollToQuestion();
+
+      playbackStatus.textContent =
+        "Video paused at " + formatTime(q.t) +
+        ". Select an answer to continue.";
+    }
+
+    function checkVideoTime() {
+      if (!playerReady || submitted || submissionInProgress ||
+          currentQuestion !== -1 || correctingSeek) {
+        return;
+      }
+
+      const seconds = player.currentTime;
+      const index = nextDueQuestionIndex(seconds);
+
+      if (index !== -1) {
+        player.pause();
+        resetPlaybackAnchor(seconds);
+        showQuestion(index);
+      }
+    }
+
+    // =========================================================
+    // PLAYBACK MONITOR (blocks skipping ahead)
+    // =========================================================
+
+    function monitorPlayback() {
+      if (!playerReady || submitted || submissionInProgress ||
+          correctingSeek) {
+        return;
+      }
+
+      const currentTime = player.currentTime;
+
+      if (currentQuestion !== -1) {
+        resetPlaybackAnchor(currentTime);
+        return;
+      }
+
+      if (player.paused || player.ended) {
+        resetPlaybackAnchor(currentTime);
+        return;
+      }
+
+      const now = Date.now();
+
+      if (lastMonitorWallTime === 0) {
+        resetPlaybackAnchor(currentTime);
+        return;
+      }
+
+      const elapsed = Math.max(
+        0,
+        (now - lastMonitorWallTime) / 1000
+      );
+
+      const change = currentTime - lastMonitorTime;
+      const forwardAllowance = elapsed * playbackRate + 0.8;
+      const backwardAllowance = 0.8;
+
+      if (change > forwardAllowance ||
+          change < -backwardAllowance) {
+        const restoreTime = lastAllowedTime;
+
+        correctingSeek = true;
+
+        try {
+          player.currentTime = restoreTime;
+        } catch (e) {}
+
+        playbackStatus.textContent =
+          "Skipping and seeking are disabled. Use Previous question to revisit questions.";
+
+        if (correctionTimer !== null) {
+          clearTimeout(correctionTimer);
+        }
+
+        correctionTimer = setTimeout(() => {
+          if (playerReady && !submitted) {
+            let restoredTime = restoreTime;
+
+            try {
+              restoredTime = player.currentTime;
+            } catch (e) {}
+
+            resetPlaybackAnchor(restoredTime);
+          }
+
+          correctingSeek = false;
+          correctionTimer = null;
+        }, 500);
+
+        return;
+      }
+
+      lastAllowedTime = currentTime;
+      lastMonitorTime = currentTime;
+      lastMonitorWallTime = now;
+
+      checkVideoTime();
+    }
+
+    // Catch unauthorized seeks as soon as the browser reports them.
+    player.addEventListener("seeking", () => {
+      if (!playerReady || correctingSeek || submitted ||
+          submissionInProgress) {
+        return;
+      }
+
+      const restoreTime = lastAllowedTime;
+
+      correctingSeek = true;
+      player.pause();
+
+      try {
+        player.currentTime = restoreTime;
+      } catch (e) {}
+
+      playbackStatus.textContent =
+        "Seeking is disabled. Use Previous question to revisit questions.";
+
+      if (correctionTimer !== null) {
+        clearTimeout(correctionTimer);
+      }
+
+      correctionTimer = setTimeout(() => {
+        if (playerReady && !submitted) {
+          resetPlaybackAnchor(player.currentTime);
+        }
+
+        correctingSeek = false;
+        correctionTimer = null;
+      }, 500);
+    });
+
+    // =========================================================
+    // SAVE ANSWERS AND CONTINUE
+    // =========================================================
+
+    function saveCurrentAnswerAndContinue() {
+      if (currentQuestion === -1 || submitted ||
+          submissionInProgress) {
+        return;
+      }
+
+      const selected = answerOptions.querySelector(
+        'input[name="currentAnswer"]:checked'
+      );
+
+      if (!selected) return;
+
+      const displayIndex = Number(selected.value);
+      const selectedOption = currentOptionMap[displayIndex];
+
+      if (!selectedOption) return;
+
+      answers[currentQuestion] = selectedOption.originalIndex;
+
+      currentQuestion = -1;
+      questionPanel.style.display = "none";
+      continueBtn.disabled = true;
+
+      updateProgress();
+
+      if (answers.every(a => a !== -1)) {
+        submitAnswers();
+        return;
+      }
+
+      const currentTime = player.currentTime;
+      const nextDue = nextDueQuestionIndex(currentTime);
+
+      if (nextDue !== -1) {
+        player.pause();
+        resetPlaybackAnchor(currentTime);
+        showQuestion(nextDue);
+        return;
+      }
+
+      playbackStatus.textContent = "Video playing.";
+      playPauseBtn.disabled = false;
+      playPauseBtn.textContent = "Pause video";
+
+      scrollToVideo();
+      resetPlaybackAnchor(player.currentTime);
+
+      player.play().catch(() => {
+        playbackStatus.textContent =
+          "Press Play video to continue.";
+        playPauseBtn.textContent = "Play video";
+      });
+    }
+
+    // Previous navigation is backward-only.
+    previousBtn.addEventListener("click", () => {
+      if (currentQuestion === -1 || submitted ||
+          submissionInProgress || !playerReady) {
+        return;
+      }
+
+      const position =
+        chronologicalQuestionIndexes.indexOf(currentQuestion);
+
+      if (position <= 0) return;
+
+      const previousIndex =
+        chronologicalQuestionIndexes[position - 1];
+
+      seekToQuestion(previousIndex);
+      showQuestion(previousIndex);
+    });
+
+    // Retained as an alternative way to save a selected answer.
+    continueBtn.addEventListener(
+      "click",
+      saveCurrentAnswerAndContinue
+    );
+
+    // =========================================================
+    // SUBMIT TO GOOGLE APPS SCRIPT, WITH CONFIRMATION
+    //
+    // 1. POST the results and READ the script's JSON reply.
+    // 2. If the reply cannot be read, ask the script (GET ?action=verify)
+    //    whether this submission ID is in the spreadsheet.
+    // 3. Only when one of the two confirms it is the submission
+    //    reported as successful. Otherwise the student can retry;
+    //    the same submission ID is reused, so no duplicate rows are made.
+    // =========================================================
+
+    function shortCode(id) {
+      return String(id || "").replace(/-/g, "").slice(0, 8).toUpperCase();
+    }
+
+    function buildPayload() {
+      const results = answers.map((answer, i) =>
+        answer === QUESTIONS[i].c ? 1 : 0);
+      const score = results.reduce((sum, r) => sum + r, 0);
+
+      return {
+        submissionId: submissionId,
+        givenName: document.getElementById("givenName").value.trim(),
+        lastName: document.getElementById("lastName").value.trim(),
+        studentClass: document.getElementById("studentClass").value,
+        attempt: attemptNumber,
+        score: score,
+        total: QUESTIONS.length,
+        questionIds: QUESTIONS.map(q => q.id),
+        results: results,
+        answers: answers.map((a, i) => QUESTIONS[i].a[a]),
+        clientTime: new Date().toISOString()
+      };
+    }
+
+    async function fetchWithTimeout(url, options, ms) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // Returns { confirmed, rejected, message, data }
+    async function sendToSheet(payload) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("PASTE_YOUR")) {
+        return {
+          confirmed: false,
+          rejected: true,
+          message: "The quiz is not connected to a spreadsheet yet. " +
+                   "Tell your teacher."
+        };
+      }
+
+      // Step 1: send and read the reply.
+      try {
+        const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        }, 25000);
+
+        const data = await response.json();
+
+        if (data && data.ok === false) {
+          return {
+            confirmed: false,
+            rejected: true,
+            message: data.error || "The server did not accept the submission."
+          };
+        }
+
+        if (data && data.ok === true &&
+            data.submissionId === payload.submissionId &&
+            Number(data.score) === payload.score) {
+          return { confirmed: true, data: data };
+        }
+      } catch (error) {
+        // Network problem, timeout, or reply not readable: go to step 2.
+      }
+
+      // Step 2: ask the script whether the row exists.
+      try {
+        const url = APPS_SCRIPT_URL +
+          (APPS_SCRIPT_URL.includes("?") ? "&" : "?") +
+          "action=verify&id=" + encodeURIComponent(payload.submissionId);
+
+        const response = await fetchWithTimeout(url, { method: "GET" }, 15000);
+        const data = await response.json();
+
+        if (data && data.ok === true && data.found === true) {
+          return { confirmed: true, data: data };
+        }
+      } catch (error) {
+        // Still not reachable.
+      }
+
+      return {
+        confirmed: false,
+        rejected: false,
+        message: "The spreadsheet did not confirm your answers."
+      };
+    }
+
+    function setSubmitStyle(kind) {
+      submitPanel.classList.remove("ok", "warn");
+      if (kind) submitPanel.classList.add(kind);
+    }
+
+    async function submitAnswers() {
+      if (submitted || submissionInProgress) return;
+
+      if (!validateStudentDetails()) {
+        statusBox.textContent =
+          "Complete your student details before submitting.";
+        submitPanel.style.display = "block";
+        submitBtn.hidden = false;
+        return;
+      }
+
+      if (answers.some(a => a === -1)) {
+        statusBox.textContent =
+          "Some questions are still unanswered.";
+        submitBtn.hidden = true;
+        return;
+      }
+
+      if (!submissionId) submissionId = newSubmissionId();
+      if (!lastPayload) lastPayload = buildPayload();   // retries send the same data
+
+      submissionInProgress = true;
+      awaitingConfirmation = true;
+
+      submitPanel.style.display = "block";
+      setSubmitStyle("");
+      submitHeading.textContent = "Submitting your quiz";
+      submitMessage.textContent =
+        "Sending your answers and waiting for the spreadsheet to confirm…";
+      confirmCode.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.hidden = true;
+      restartBtn.style.display = "none";
+      statusBox.textContent = "";
+
+      if (playerReady) {
+        try {
+          player.pause();
+        } catch (e) {}
+      }
+
+      playPauseBtn.disabled = true;
+      continueBtn.disabled = true;
+      previousBtn.disabled = true;
+      playbackSpeedSelect.disabled = true;
+
+      submitPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      const outcome = await sendToSheet(lastPayload);
+
+      submissionInProgress = false;
+
+      if (outcome.confirmed) {
+        onSubmissionConfirmed(lastPayload, outcome);
+      } else {
+        onSubmissionNotConfirmed(lastPayload, outcome);
+      }
+    }
+
+    function onSubmissionConfirmed(payload, outcome) {
+      submitted = true;
+      awaitingConfirmation = false;
+
+      const score = payload.score;
+      const total = payload.total;
+      const scorePercentage = Math.round(score / total * 100);
+
+      setSubmitStyle("ok");
+      submitHeading.textContent = "Submission confirmed ✔";
+      submitMessage.textContent =
+        "The spreadsheet received your answers. Your confirmation code is:";
+      confirmCode.textContent = shortCode(payload.submissionId);
+
+      statusBox.textContent =
+        "Your score: " + score + " / " + total +
+        " (" + scorePercentage + "%).";
+
+      submitBtn.hidden = true;
+      submitBtn.disabled = false;
+
+      playPauseBtn.disabled = true;
+      playPauseBtn.textContent = "Assessment complete";
+      playbackSpeedSelect.disabled = true;
+
+      document.getElementById("givenName").disabled = true;
+      document.getElementById("lastName").disabled = true;
+      document.getElementById("studentClass").disabled = true;
+
+      questionPanel.style.display = "none";
+      playbackStatus.textContent = "Assessment complete. Thank you.";
+
+      if (Number.isFinite(scorePercentage) &&
+          scorePercentage < PASS_THRESHOLD) {
+        restartBtn.style.display = "inline-block";
+
+        submitMessage.textContent =
+          "The spreadsheet received your answers. Your confirmation code is below. " +
+          "Your score is under 80%, so you can restart and try again " +
+          "with a new set of questions.";
+      } else {
+        restartBtn.style.display = "none";
+      }
+
+      if (monitorInterval !== null) {
+        clearInterval(monitorInterval);
+        monitorInterval = null;
+      }
+
+      if (correctionTimer !== null) {
+        clearTimeout(correctionTimer);
+        correctionTimer = null;
+      }
+    }
+
+    function onSubmissionNotConfirmed(payload, outcome) {
+      setSubmitStyle("warn");
+
+      submitHeading.textContent = outcome.rejected
+        ? "Submission rejected"
+        : "Submission not confirmed";
+
+      submitMessage.textContent = outcome.rejected
+        ? outcome.message + " Your answers are still on this page. " +
+          "Tell your teacher."
+        : "We could not confirm that your answers reached the spreadsheet. " +
+          "Your answers are saved on this page. Do not close or refresh it. " +
+          "Check your internet connection and press Retry submission.";
+
+      confirmCode.textContent = "Code: " + shortCode(payload.submissionId);
+
+      statusBox.textContent =
+        "Your score: " + payload.score + " / " + payload.total + ".\n" +
+        "This result is NOT confirmed yet.";
+
+      submitBtn.textContent = "Retry submission";
+      submitBtn.hidden = false;
+      submitBtn.disabled = false;
+      restartBtn.style.display = "none";
+
+      playPauseBtn.disabled = true;
+      playbackSpeedSelect.disabled = true;
+    }
+
+    submitBtn.addEventListener("click", submitAnswers);
+
+    // Warn before leaving while a submission is still unconfirmed.
+    window.addEventListener("beforeunload", (event) => {
+      if (awaitingConfirmation && !submitted) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+
+    // =========================================================
+    // RESTART QUIZ (new random questions)
+    // =========================================================
+
+    restartBtn.addEventListener("click", () => {
+      if (!submitted || submissionInProgress || !playerReady) return;
+
+      attemptNumber++;
+
+      submitted = false;
+      submissionInProgress = false;
+      awaitingConfirmation = false;
+      assessmentStarted = false;
+      currentQuestion = -1;
+      submissionId = null;
+      lastPayload = null;
+
+      QUESTIONS = [];
+      chronologicalQuestionIndexes = [];
+      answers = Array(TOTAL_QUESTIONS).fill(-1);
+      shown = Array(TOTAL_QUESTIONS).fill(false);
+      currentOptionMap = [];
+
+      if (correctionTimer !== null) {
+        clearTimeout(correctionTimer);
+        correctionTimer = null;
+      }
+
+      correctingSeek = false;
+
+      const givenNameInput = document.getElementById("givenName");
+      const lastNameInput = document.getElementById("lastName");
+      const classInput = document.getElementById("studentClass");
+
+      givenNameInput.value = "";
+      lastNameInput.value = "";
+
+      givenNameInput.disabled = false;
+      lastNameInput.disabled = false;
+      classInput.disabled = false;
+
+      questionPanel.style.display = "none";
+      submitPanel.style.display = "none";
+      setSubmitStyle("");
+      confirmCode.textContent = "";
+      submitBtn.hidden = true;
+      submitBtn.disabled = false;
+      restartBtn.style.display = "none";
+      statusBox.textContent = "";
+
+      updateProgress();
+
+      try {
+        player.pause();
+        player.currentTime = 0;
+        player.playbackRate = 1;
+      } catch (e) {}
+
+      playbackRate = 1;
+      playbackSpeedSelect.value = "1";
+      playbackSpeedSelect.disabled = false;
+
+      playPauseBtn.disabled = false;
+      playPauseBtn.textContent = "Play video";
+
+      resetPlaybackAnchor(0);
+
+      playbackStatus.textContent =
+        "Attempt " + attemptNumber +
+        ": enter your name and press Play video to begin.";
+
+      if (monitorInterval !== null) {
+        clearInterval(monitorInterval);
+      }
+
+      monitorInterval = setInterval(monitorPlayback, 100);
+
+      document.querySelector(".panel").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+      givenNameInput.focus();
+    });
+
+    // =========================================================
+    // PLAY / PAUSE CONTROL
+    // =========================================================
+
+    playPauseBtn.addEventListener("click", () => {
+      if (!playerReady || submitted || submissionInProgress ||
+          currentQuestion !== -1) {
+        return;
+      }
+
+      // First press: check the student's details, then build the questions.
+      if (QUESTIONS.length === 0) {
+        if (!validateStudentDetails()) return;
+        startSession();
+      }
+
+      if (!player.paused && !player.ended) {
+        player.pause();
+      } else {
+        assessmentStarted = true;
+        resetPlaybackAnchor(player.currentTime);
+
+        player.play().catch(() => {
+          playbackStatus.textContent =
+            "Playback could not start. Check the video file and try again.";
+        });
+      }
+    });
+
+    // =========================================================
+    // PLAYBACK SPEED
+    // =========================================================
+
+    playbackSpeedSelect.addEventListener("change", () => {
+      if (!playerReady || submitted || submissionInProgress) {
+        return;
+      }
+
+      const selectedSpeed = Number(playbackSpeedSelect.value);
+
+      if ([0.75, 1, 1.25, 1.5].includes(selectedSpeed) &&
+          selectedSpeed <= MAX_PLAYBACK_RATE) {
+        player.playbackRate = selectedSpeed;
+      } else {
+        player.playbackRate = 1;
+        playbackSpeedSelect.value = "1";
+      }
+    });
+
+    player.addEventListener("ratechange", () => {
+      if (!playerReady) return;
+
+      let changedRate = Number(player.playbackRate);
+
+      if (changedRate > MAX_PLAYBACK_RATE) {
+        player.playbackRate = 1.5;
+        changedRate = 1.5;
+      }
+
+      playbackRate = changedRate;
+
+      playbackSpeedSelect.value = String(playbackRate);
+      resetPlaybackAnchor(player.currentTime);
+    });
+
+    // =========================================================
+    // HTML5 VIDEO EVENTS
+    // =========================================================
+
+    player.addEventListener("loadedmetadata", () => {
+      playerReady = true;
+      playbackRate = 1;
+      player.playbackRate = 1;
+
+      playPauseBtn.disabled = false;
+      playPauseBtn.textContent = "Play video";
+
+      playbackStatus.textContent =
+        "Video ready. Enter your details and press Play video.";
+
+      playbackSpeedSelect.value = "1";
+      playbackSpeedSelect.disabled = false;
+
+      resetPlaybackAnchor(player.currentTime);
+
+      if (monitorInterval !== null) {
+        clearInterval(monitorInterval);
+      }
+
+      monitorInterval = setInterval(monitorPlayback, 100);
+    });
+
+    player.addEventListener("play", () => {
+      if (!playerReady) return;
+
+      assessmentStarted = true;
+      resetPlaybackAnchor(player.currentTime);
+
+      if (currentQuestion === -1 && !submitted &&
+          !submissionInProgress) {
+        playPauseBtn.textContent = "Pause video";
+        playPauseBtn.disabled = false;
+        playbackStatus.textContent = "Video playing.";
+      }
+    });
+
+    player.addEventListener("pause", () => {
+      if (currentQuestion === -1 && !submitted &&
+          !submissionInProgress && !awaitingConfirmation) {
+        playPauseBtn.textContent = "Play video";
+        playPauseBtn.disabled = false;
+        playbackStatus.textContent =
+          "Video paused. Press Play video to resume.";
+      }
+    });
+
+    player.addEventListener("ended", () => {
+      playPauseBtn.textContent = "Video ended";
+      playPauseBtn.disabled = true;
+
+      if (answers.every(a => a !== -1)) {
+        submitAnswers();
+      } else {
+        playbackStatus.textContent =
+          "The video ended before all questions were answered.";
+
+        statusBox.textContent =
+          "Some questions remain unanswered. Answer them before submission.";
+      }
+    });
+
+    player.addEventListener("error", () => {
+      playerReady = false;
+      playPauseBtn.disabled = true;
+      playPauseBtn.textContent = "Video unavailable";
+
+      playbackStatus.textContent =
+        "The video could not be loaded. Check that sensors-video.mp4 " +
+        "is in the same folder as this page.";
+
+      statusBox.textContent =
+        "Tell your teacher if this message does not go away.";
+    });
+
+    // =========================================================
+    // SUBTITLES + LOAD VIDEO
+    // =========================================================
+
+    function addSubtitles() {
+      const track = document.createElement("track");
+      track.kind = "subtitles";
+      track.label = "English";
+      track.srclang = "en";
+      track.src = SUBTITLE_URL;
+      track.default = true;
+
+      track.addEventListener("error", () => {
+        console.error("Subtitle file could not be loaded:", SUBTITLE_URL);
+      });
+
+      player.appendChild(track);
+      track.track.mode = "showing";
+    }
+
+    addSubtitles();
+    player.src = VIDEO_URL;
+    player.load();
+
+    updateProgress();
+  </script>
+</body>
+</html>
